@@ -1,0 +1,181 @@
+name: Build OrangeFox Recovery (k80_bsp)
+
+on:
+  workflow_dispatch:
+    inputs:
+      fox_branch:
+        description: "OrangeFox Manifest branch"
+        required: true
+        default: "fox_9.0"
+        type: choice
+        options:
+          - fox_9.0
+          - fox_10.0
+      lunch_variant:
+        description: "Build variant"
+        required: true
+        default: "eng"
+        type: choice
+        options:
+          - eng
+          - userdebug
+      use_lzma:
+        description: "Compress ramdisk with LZMA (verify kernel supports LZMA first!)"
+        required: true
+        default: false
+        type: boolean
+      disable_fbe_crypto:
+        description: "Strip FBE crypto libs to shrink image size (requires formatting /data if encrypted)"
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build-orangefox:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+
+    env:
+      DEVICE_CODENAME: k80_bsp
+      DEVICE_BRAND: soyes
+      DEVICE_PATH: device/soyes/k80_bsp
+      RECOVERY_LIMIT_BYTES: 16777216
+      ALLOW_MISSING_DEPENDENCIES: "true"
+      LC_ALL: C
+
+    steps:
+      - name: Check out device tree repository
+        uses: actions/checkout@v4
+        with:
+          path: device_tree
+
+      - name: Verify prebuilt kernel and dtbo.img exist
+        run: |
+          set -euo pipefail
+          MISSING=0
+          for f in device_tree/prebuilt/zImage-dtb device_tree/prebuilt/dtbo.img; do
+            if [ ! -s "$f" ]; then
+              echo "::error::Missing or empty required prebuilt: $f"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            echo "Run scripts/extract_prebuilts.py on your local stock recovery.bin and commit the files to prebuilt/."
+            exit 1
+          fi
+          ls -lh device_tree/prebuilt/
+
+      - name: Free up disk space
+        run: |
+          set -euo pipefail
+          echo "=== Disk before cleanup ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          echo "=== Disk after cleanup ==="
+          df -h
+
+      - name: Set up swap space
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop lzma xz-utils \
+            pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev \
+            python3 python2 python-is-python3 cpio
+          # Point python -> python2 for legacy Android 9 build scripts if python2 is installed
+          if command -v python2 >/dev/null 2>&1; then
+            sudo ln -sf "$(command -v python2)" /usr/local/bin/python
+          fi
+          # Install repo tool
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+      - name: Sync OrangeFox source (${{ inputs.fox_branch }})
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/ofox"
+          cd "$GITHUB_WORKSPACE/ofox"
+          repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b "${{ inputs.fox_branch }}"
+          repo sync -c -j"$(nproc --all)" --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+
+      - name: Install device tree into source tree
+        run: |
+          set -euo pipefail
+          rm -rf "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH"
+          mkdir -p "$(dirname "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH")"
+          cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH"
+          rm -rf "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH/.git" "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH/.github"
+
+          if [ "${{ inputs.disable_fbe_crypto }}" = "true" ]; then
+            echo "Stripping TW_INCLUDE_CRYPTO / TW_INCLUDE_CRYPTO_FBE for smaller image..."
+            sed -i 's/TW_INCLUDE_CRYPTO := true/TW_INCLUDE_CRYPTO := false/' "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH/BoardConfig.mk"
+            sed -i 's/TW_INCLUDE_CRYPTO_FBE := true/TW_INCLUDE_CRYPTO_FBE := false/' "$GITHUB_WORKSPACE/ofox/$DEVICE_PATH/BoardConfig.mk"
+          fi
+
+      - name: Build OrangeFox recoveryimage
+        env:
+          USE_CCACHE: "1"
+          CCACHE_EXEC: /usr/bin/ccache
+          ENABLE_LZMA_RAMDISK: ${{ inputs.use_lzma && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/ofox"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+          set +u
+          source build/envsetup.sh
+          source "$DEVICE_PATH/fox_k80_bsp.sh"
+          lunch "omni_${DEVICE_CODENAME}-${{ inputs.lunch_variant }}"
+          mka recoveryimage
+          set -u
+
+      - name: Check recovery.img size against 16 MB limit
+        id: size_check
+        run: |
+          set -euo pipefail
+          OUT_DIR="$GITHUB_WORKSPACE/ofox/out/target/product/$DEVICE_CODENAME"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+
+          if [ ! -f "$OUT_DIR/recovery.img" ]; then
+            echo "::error::recovery.img was not produced!"
+            exit 1
+          fi
+
+          SIZE=$(stat -c%s "$OUT_DIR/recovery.img")
+          DIFF=$((RECOVERY_LIMIT_BYTES - SIZE))
+          echo "recovery.img size: $SIZE bytes (limit: $RECOVERY_LIMIT_BYTES bytes)"
+          echo "size_bytes=$SIZE" >> "$GITHUB_OUTPUT"
+
+          cp "$OUT_DIR/recovery.img" "$GITHUB_WORKSPACE/artifacts/orangefox_${DEVICE_CODENAME}_${{ inputs.fox_branch }}.img"
+          cp "$OUT_DIR"/OrangeFox-*.zip "$GITHUB_WORKSPACE/artifacts/" 2>/dev/null || true
+
+          if [ "$SIZE" -gt "$RECOVERY_LIMIT_BYTES" ]; then
+            echo "::warning::recovery.img EXCEEDS the 16 MB partition limit by $((-DIFF)) bytes! Do NOT flash this directly."
+            echo "Try re-running with use_lzma=true (if kernel supports LZMA) and/or disable_fbe_crypto=true."
+          else
+            echo "OK: recovery.img fits with $DIFF bytes to spare!"
+          fi
+
+          ls -lh "$GITHUB_WORKSPACE/artifacts/"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangefox-${{ env.DEVICE_CODENAME }}-${{ inputs.fox_branch }}
+          path: artifacts/
+          retention-days: 30
