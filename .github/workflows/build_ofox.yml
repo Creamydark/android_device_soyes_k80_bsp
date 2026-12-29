@@ -188,7 +188,14 @@ jobs:
               exit 1
             fi
           fi
-          mka recoveryimage
+          export GZIP=-9
+          mka recoveryimage || {
+            OUT_DIR="$GITHUB_WORKSPACE/ofox/out/target/product/$DEVICE_CODENAME"
+            echo "=== Top 25 largest files in recovery/root ==="
+            find "$OUT_DIR/recovery/root" -type f -exec du -h {} + 2>/dev/null | sort -rh | head -n 25 || true
+            ls -lh "$OUT_DIR"/ramdisk*.img "$OUT_DIR"/recovery.img 2>/dev/null || true
+            exit 1
+          }
           set -u
 
       - name: Check recovery.img size against 16 MB limit

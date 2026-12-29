@@ -30,28 +30,32 @@ export FOX_RECOVERY_BOOT_PARTITION="/dev/block/platform/bootdevice/by-name/boot"
 export FOX_RECOVERY_SYSTEM_PARTITION="/dev/block/platform/bootdevice/by-name/system"
 export FOX_RECOVERY_VENDOR_PARTITION="/dev/block/platform/bootdevice/by-name/vendor"
 
-# Aggressive size trimming to stay under 16,777,216 bytes
+# Aggressive size trimming to stay under 16,777,216 bytes (GZIP-only kernel)
 export FOX_DELETE_AROMAFM=1
+export FOX_DELETE_INITD_ADDON=1
+export FOX_DELETE_MAGISK_ADDON=1
 export FOX_REMOVE_AAPT=1
 export FOX_REMOVE_BASH=1
 export FOX_REMOVE_ZIP_BINARY=1
+export FOX_USE_BASH_SHELL=0
+export FOX_ASH_IS_BASH=0
 export FOX_USE_NANO_EDITOR=0
 export FOX_EXCLUDE_NANO_EDITOR=1
 export FOX_USE_TAR_BINARY=0
 export FOX_USE_SED_BINARY=0
 export FOX_USE_XZ_UTILS=0
 export FOX_ENABLE_APP_MANAGER=0
+export FOX_DISABLE_APP_MANAGER=1
 export OF_DONT_KEEP_LOG_HISTORY=1
 export OF_DISABLE_MIUI_OTA_BY_DEFAULT=1
 export OF_DONT_PATCH_ON_FRESH_INSTALLATION=1
 export FOX_NO_SAMSUNG_SPECIAL=1
-export OF_SKIP_FBE_DECRYPT=0
+export OF_SKIP_FBE_DECRYPT=1
 export OF_SKIP_DECRYPTED_ADOPTED_STORAGE=1
 export OF_QUICK_BACKUP_LIST="/boot;/recovery;/data;/system_root;/vendor;"
 export OF_FLASHLIGHT_ENABLE=0
 export OF_USE_MAGISKBOOT=0
 export OF_USE_MAGISKBOOT_FOR_ALL_PATCHES=0
-export FOX_DISABLE_APP_MANAGER=1
 
 # Maintain build metadata
 export FOX_MAINTAINER="SOYES-k80_bsp"

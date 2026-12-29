@@ -80,8 +80,10 @@ RECOVERY_SDCARD_ON_DATA := true
 PLATFORM_SECURITY_PATCH := 2020-04-05
 VENDOR_SECURITY_PATCH := 2020-04-05
 PLATFORM_VERSION := 9.0.0
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
+# Disabled by default to fit the 16 MB recovery partition (kernel is ~6.78 MB, GZIP-only).
+# Format /data if encrypted with Adiantum FBE.
+TW_INCLUDE_CRYPTO := false
+TW_INCLUDE_CRYPTO_FBE := false
 
 # Display quirk: 360x640 physical LCD centered in 480x640 framebuffer (60px cropped each side)
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
@@ -100,14 +102,20 @@ TW_HAS_MTP := true
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 TARGET_USE_CUSTOM_LUN_FILE_PATH := /config/usb_gadget/g1/functions/mass_storage.0/lun.%d/file
 
-# Size reduction for 16 MB recovery partition (kernel alone is ~6.78 MB)
+# Size reduction for 16 MB recovery partition (kernel alone is ~6.78 MB, GZIP-only!)
 TW_EXCLUDE_TWRPAPP := true
 TW_EXTRA_LANGUAGES := false
 TW_INCLUDE_F2FS := true
 TW_EXCLUDE_SUPERSU := true
 TW_EXCLUDE_REPACKTOOLS := true
 TW_EXCLUDE_LPDUMP := true
+TW_EXCLUDE_LPTOOLS := true
+TW_EXCLUDE_NANO := true
+TW_EXCLUDE_PYTHON := true
+TW_EXCLUDE_ENCRYPTED_BACKUPS := true
 TW_INCLUDE_NTFS_3G := false
+TW_NO_EXFAT := true
+TW_NO_EXFAT_FUSE := true
 TW_DEFAULT_LANGUAGE := en
 TW_INPUT_BLACKLIST := "hbtp_vm"
 TW_USE_TOOLBOX := true
