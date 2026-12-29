@@ -188,26 +188,26 @@ jobs:
               exit 1
             fi
           fi
-          export GZIP=-9
           if ! mka recoveryimage; then
             OUT_DIR="$GITHUB_WORKSPACE/ofox/out/target/product/$DEVICE_CODENAME"
             if [ ! -d "$OUT_DIR/recovery/root" ] || [ ! -f "$OUT_DIR/kernel" ]; then
               echo "::error::Build failed before producing recovery/root or kernel"
               exit 1
             fi
-            echo "=== recovery/root directory sizes ==="
-            du -sh "$OUT_DIR/recovery/root"/* "$OUT_DIR/recovery/root/twres"/* 2>/dev/null | sort -rh | head -n 30 || true
-            echo "=== Checking what needs libclang_rt.ubsan ==="
-            for f in "$OUT_DIR/recovery/root/sbin"/*; do
-              [ -f "$f" ] && readelf -d "$f" 2>/dev/null | grep -q "ubsan" && echo "  NEEDED BY: $(basename "$f")" || true
-            done
             echo "=== Trimming safe bloat and repacking with gzip -9 ==="
             rm -f \
               "$OUT_DIR/recovery/root/sbin/charger" \
               "$OUT_DIR/recovery/root/sbin/magiskboot" \
               "$OUT_DIR/recovery/root/sbin/mkbootimg" \
               "$OUT_DIR/recovery/root/sbin/unpackbootimg" \
+              "$OUT_DIR/recovery/root/sbin/libclang_rt.ubsan_standalone-arm-android.so" \
               "$OUT_DIR/recovery/root/system_root/system/usr/share/zoneinfo/tzdata"
+
+            # Keep only English language XML
+            LANG_DIR="$OUT_DIR/recovery/root/twres/languages"
+            if [ -d "$LANG_DIR" ] && [ -f "$LANG_DIR/en.xml" ]; then
+              find "$LANG_DIR" -type f -name '*.xml' ! -name 'en.xml' -delete
+            fi
 
             # Replace extra decorative TTF fonts with symlinks to Roboto (zero bytes, avoids missing-font XML errors)
             FONTS_DIR="$OUT_DIR/recovery/root/twres/fonts"
