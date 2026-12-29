@@ -200,6 +200,7 @@ jobs:
               "$OUT_DIR/recovery/root/sbin/magiskboot" \
               "$OUT_DIR/recovery/root/sbin/mkbootimg" \
               "$OUT_DIR/recovery/root/sbin/unpackbootimg" \
+              "$OUT_DIR/recovery/root/sbin/sload.f2fs" \
               "$OUT_DIR/recovery/root/sbin/libclang_rt.ubsan_standalone-arm-android.so" \
               "$OUT_DIR/recovery/root/system_root/system/usr/share/zoneinfo/tzdata"
 
@@ -222,10 +223,9 @@ jobs:
               done
             fi
 
-            # Shrink PNGs inside twres without changing pixel dimensions
+            # Strip PNG metadata ONLY (do NOT run pngquant! 8-bit indexed PNGs cause vertical stripes in minuitwrp)
             if [ -d "$OUT_DIR/recovery/root/twres" ]; then
               echo "twres BEFORE trim: $(du -sh "$OUT_DIR/recovery/root/twres" | cut -f1)"
-              find "$OUT_DIR/recovery/root/twres" -type f -name '*.png' -exec pngquant --force --ext .png --skip-if-larger --quality=55-85 {} + 2>/dev/null || true
               find "$OUT_DIR/recovery/root/twres" -type f -name '*.png' -exec mogrify -strip {} + 2>/dev/null || true
               echo "twres AFTER trim : $(du -sh "$OUT_DIR/recovery/root/twres" | cut -f1)"
               du -sh "$OUT_DIR/recovery/root/twres"/* 2>/dev/null | sort -rh | head -n 15 || true
