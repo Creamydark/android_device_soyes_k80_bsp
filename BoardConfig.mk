@@ -24,6 +24,7 @@ ENABLE_SCHEDBOOST := true
 TARGET_BOARD_PLATFORM := mt6580
 TARGET_BOOTLOADER_BOARD_NAME := k80_bsp
 TARGET_NO_BOOTLOADER := true
+BOARD_VNDK_VERSION := current
 
 # Boot / Recovery image header v1 (exact values from stock recovery.bin)
 BOARD_BOOTIMG_HEADER_VERSION := 1

@@ -175,6 +175,7 @@ jobs:
           source build/envsetup.sh
           source "$DEVICE_PATH/fox_k80_bsp.sh"
           lunch "omni_${DEVICE_CODENAME}-${{ inputs.lunch_variant }}"
+          mka ld.config.txt
           mka recoveryimage
           set -u
 
