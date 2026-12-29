@@ -85,7 +85,7 @@ TW_INCLUDE_CRYPTO_FBE := true
 # Display quirk: 360x640 physical LCD centered in 480x640 framebuffer (60px cropped each side)
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
 DEVICE_RESOLUTION := 480x640
-TW_THEME := portrait_mdpi
+TW_THEME := portrait_hdpi
 TW_X_OFFSET := 60
 TW_Y_OFFSET := 0
 TW_BRIGHTNESS_PATH := "/sys/class/leds/lcd-backlight/brightness"

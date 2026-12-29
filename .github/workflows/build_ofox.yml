@@ -130,6 +130,8 @@ jobs:
           # Overlay OrangeFox projects
           rm -rf bootable/recovery vendor/recovery external/busybox
           git clone --depth=1 -b "${{ inputs.fox_branch }}" https://gitlab.com/OrangeFox/bootable/recovery.git bootable/recovery
+          rm -rf bootable/recovery/gui/theme
+          git clone --depth=1 -b master https://gitlab.com/OrangeFox/misc/theme.git bootable/recovery/gui/theme
           git clone --depth=1 -b "$VENDOR_FOX_BRANCH" https://gitlab.com/OrangeFox/vendor/recovery.git vendor/recovery
 
           if [ "${{ inputs.fox_branch }}" = "fox_9.0" ]; then
