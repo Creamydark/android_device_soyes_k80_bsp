@@ -112,8 +112,38 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/ofox"
           cd "$GITHUB_WORKSPACE/ofox"
-          repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b "${{ inputs.fox_branch }}"
+
+          if [ "${{ inputs.fox_branch }}" = "fox_9.0" ]; then
+            TWRP_BRANCH="twrp-9.0"
+            VENDOR_FOX_BRANCH="legacy"
+          else
+            TWRP_BRANCH="twrp-10.0"
+            VENDOR_FOX_BRANCH="fox_10.0"
+          fi
+
+          # Use minimal-manifest-twrp because OrangeFox/Manifest fox_9.0 still points to
+          # renamed omnirom repos (android_frameworks_base -> _old, android_system_core -> _old)
+          # and OrangeFox/vendor/recovery's removed master branch.
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni.git -b "$TWRP_BRANCH"
           repo sync -c -j"$(nproc --all)" --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+
+          # Overlay OrangeFox projects
+          rm -rf bootable/recovery vendor/recovery external/busybox
+          git clone --depth=1 -b "${{ inputs.fox_branch }}" https://gitlab.com/OrangeFox/bootable/recovery.git bootable/recovery
+          git clone --depth=1 -b "$VENDOR_FOX_BRANCH" https://gitlab.com/OrangeFox/vendor/recovery.git vendor/recovery
+
+          if [ "${{ inputs.fox_branch }}" = "fox_9.0" ]; then
+            rm -rf build/make
+            git clone --depth=1 -b fox_9.0 https://gitlab.com/OrangeFox/build/make.git build/make
+            ln -sf build/make/core/root.mk Makefile
+            ln -sf make/CleanSpec.mk build/CleanSpec.mk
+            ln -sf make/buildspec.mk.default build/buildspec.mk.default
+            ln -sf make/core build/core
+            ln -sf make/envsetup.sh build/envsetup.sh
+            ln -sf make/target build/target
+            ln -sf make/tools build/tools
+            git clone --depth=1 -b android-9.0 https://gitlab.com/OrangeFox/external/busybox.git external/busybox
+          fi
 
       - name: Install device tree into source tree
         run: |
