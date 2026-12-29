@@ -95,7 +95,7 @@ jobs:
             git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
             lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev \
             libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop lzma xz-utils \
-            pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev \
+            pngcrush pngquant rsync schedtool squashfs-tools xsltproc zip zlib1g-dev \
             python3 python2 python-is-python3 cpio
           # Point python -> python2 for legacy Android 9 build scripts if python2 is installed
           if command -v python2 >/dev/null 2>&1; then
@@ -207,8 +207,30 @@ jobs:
               "$OUT_DIR/recovery/root/sbin/magiskboot" \
               "$OUT_DIR/recovery/root/sbin/mkbootimg" \
               "$OUT_DIR/recovery/root/sbin/unpackbootimg" \
-              "$OUT_DIR/recovery/root/system_root/system/usr/share/zoneinfo/tzdata" \
-              "$OUT_DIR/recovery/root/twres/fonts/Chococooky.ttf"
+              "$OUT_DIR/recovery/root/system_root/system/usr/share/zoneinfo/tzdata"
+
+            # Replace extra decorative TTF fonts with symlinks to Roboto (zero bytes, avoids missing-font XML errors)
+            FONTS_DIR="$OUT_DIR/recovery/root/twres/fonts"
+            if [ -d "$FONTS_DIR" ] && [ -f "$FONTS_DIR/Roboto-Regular.ttf" ]; then
+              for font in "$FONTS_DIR"/*.ttf; do
+                base="$(basename "$font")"
+                case "$base" in
+                  Roboto-Regular.ttf|Roboto-Medium.ttf) continue ;;
+                  *Medium*) ln -sf Roboto-Medium.ttf "$font" ;;
+                  *) ln -sf Roboto-Regular.ttf "$font" ;;
+                esac
+              done
+            fi
+
+            # Shrink PNGs inside twres without changing pixel dimensions
+            if [ -d "$OUT_DIR/recovery/root/twres" ]; then
+              echo "twres BEFORE trim: $(du -sh "$OUT_DIR/recovery/root/twres" | cut -f1)"
+              find "$OUT_DIR/recovery/root/twres" -type f -name '*.png' -exec pngquant --force --ext .png --skip-if-larger --quality=55-85 {} + 2>/dev/null || true
+              find "$OUT_DIR/recovery/root/twres" -type f -name '*.png' -exec mogrify -strip {} + 2>/dev/null || true
+              echo "twres AFTER trim : $(du -sh "$OUT_DIR/recovery/root/twres" | cut -f1)"
+              du -sh "$OUT_DIR/recovery/root/twres"/* 2>/dev/null | sort -rh | head -n 15 || true
+            fi
+
             # Repack ramdisk with maximum gzip compression (kernel is GZIP-only!)
             "$GITHUB_WORKSPACE/ofox/out/host/linux-x86/bin/mkbootfs" "$OUT_DIR/recovery/root" | gzip -9 -n > "$OUT_DIR/ramdisk-recovery-trim.img"
             ls -lh "$OUT_DIR/ramdisk-recovery.img" "$OUT_DIR/ramdisk-recovery-trim.img"
