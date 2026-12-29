@@ -17,10 +17,12 @@ export OF_NO_MIUI_PATCH_WARNING=1
 export OF_DISABLE_EXTRA_ABOUT_PAGE=1
 
 # Display geometry: 360x640 physical LCD centered inside 480x640 framebuffer (60px crop each side)
-export OF_SCREEN_H=640
-export OF_STATUS_H=48
-export OF_STATUS_INDENT_LEFT=64
-export OF_STATUS_INDENT_RIGHT=64
+# TW_X_OFFSET=60 + TW_W_OFFSET=-120 in BoardConfig.mk maps the UI cleanly to 360x640 (16:9).
+# OF_* values are in 1080p theme coordinates (1920 for 16:9), NOT raw 640px!
+export OF_SCREEN_H=1920
+export OF_STATUS_H=72
+export OF_STATUS_INDENT_LEFT=48
+export OF_STATUS_INDENT_RIGHT=48
 export OF_CLOCK_POS=1
 export OF_HIDE_NOTCH=1
 
